@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover lets the app draw under the iPhone notch / home bar;
+         we then pad the content with the safe-area insets in index.css -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Gemeinsam</title>
+    <meta
+      name="description"
+      content="Gemeinsame Aufgaben für zwei."
+    />
+
+    <!-- Browser tab icon -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- PWA manifest (name, icons, standalone display) -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Status bar / browser bar color, matching the app's light and dark mode -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f1e6" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1d1719" />
+
+    <!-- iPhone Home Screen support (Safari reads these, not the manifest icons) -->
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Gemeinsam" />
+    <!-- "default": iOS draws a normal status bar in the theme color, with dark or light
+         text as needed ("black-translucent" always has white text, unreadable in light mode) -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
