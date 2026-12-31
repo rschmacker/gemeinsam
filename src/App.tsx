@@ -11,9 +11,11 @@ import PasswordForm from './screens/PasswordForm'
 import Settings from './screens/Settings'
 import TaskForm from './screens/TaskForm'
 import Today from './screens/Today'
+import { restorePush, showBadge, signOut } from './push'
 import { forgetData, loadData, refresh, startLiveUpdates, useMaybeStore } from './store'
-import { supabase } from './supabase'
+import { countDue } from './tasks'
 import { useSession } from './useSession'
+import { useToday } from './useToday'
 
 function NotFound() {
   return (
@@ -38,7 +40,10 @@ export default function App() {
   useEffect(() => {
     if (!userId) return
     loadData(userId).then(
-      () => setError(null),
+      () => {
+        setError(null)
+        restorePush().catch(() => {}) // try again next time
+      },
       (e: Error) => setError(e.message),
     )
     return forgetData
@@ -59,6 +64,13 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', update)
   }, [])
 
+  // The number on the app icon: what is due for me
+  const today = useToday()
+  const dueCount = data ? countDue(data.tasks, data.me, today) : null
+  useEffect(() => {
+    if (dueCount !== null) showBadge(dueCount)
+  }, [dueCount])
+
   // Every screen starts at the top
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -76,7 +88,7 @@ export default function App() {
         <button
           type="button"
           className="button secondary"
-          onClick={() => supabase.auth.signOut({ scope: 'local' })}
+          onClick={signOut}
         >
           Abmelden
         </button>

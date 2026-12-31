@@ -4,9 +4,12 @@ import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router'
 import './index.css'
 import App from './App.tsx'
+import { registerServiceWorker } from './push.ts'
 
 // iPhone Safari only shows :active (pressed) styles if the page listens for touches
 document.addEventListener('touchstart', () => {}, { passive: true })
+
+registerServiceWorker() // receives the reminders
 
 // HashRouter keeps the page path in the URL after a "#" (e.g. .../gemeinsam/#/aufgaben).
 // GitHub Pages only knows about index.html, so this avoids 404s when reloading a sub-page.

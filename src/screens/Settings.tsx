@@ -1,9 +1,10 @@
 import { Link } from 'react-router'
 import NameForm from '../components/NameForm'
+import Reminders from '../components/Reminders'
 import Who from '../components/Who'
 import Icon from '../icons'
+import { signOut } from '../push'
 import { useStore } from '../store'
-import { supabase } from '../supabase'
 
 export default function Settings({ email }: { email: string | undefined }) {
   const { me, people, categories } = useStore()
@@ -31,6 +32,8 @@ export default function Settings({ email }: { email: string | undefined }) {
         <NameForm initial={people.find((p) => p.id === me)?.name ?? ''} button="Name ändern" />
       </section>
 
+      <Reminders />
+
       <section className="section">
         <h2>Kategorien</h2>
         <ul className="plain-list">
@@ -57,12 +60,7 @@ export default function Settings({ email }: { email: string | undefined }) {
           <Link className="button secondary" to="/passwort">
             Passwort ändern
           </Link>
-          <button
-            type="button"
-            className="button secondary"
-            // "local": only this phone; the other apps and devices stay logged in
-            onClick={() => supabase.auth.signOut({ scope: 'local' })}
-          >
+          <button type="button" className="button secondary" onClick={signOut}>
             Abmelden
           </button>
         </div>

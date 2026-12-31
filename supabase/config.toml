@@ -1,0 +1,4 @@
+# Settings for uploading our function with the Supabase command line tool
+[functions.todo-push]
+# The function checks access itself (see index.ts); the built-in check would block the schedule
+verify_jwt = false

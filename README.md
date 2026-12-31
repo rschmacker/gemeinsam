@@ -20,6 +20,17 @@ Vite + React + TypeScript, Daten in Supabase, Hosting über GitHub Pages: https:
 ### 3. iPhone
 Adresse in Safari öffnen → Teilen → „Zum Home-Bildschirm“. Mit demselben Konto anmelden wie bei Kleinkind-Essen.
 
+### 4. Erinnerungen
+`DEIN-PROJEKT` ist der Teil vor `.supabase.co` in der Projektadresse (steht in `.env.local`).
+1. `supabase/schema.sql` im SQL Editor ausführen (wie oben, wiederholbar).
+2. `npx supabase login` und im Browser bestätigen. `npx supabase` ist das Werkzeug von Supabase, um Funktionen hochzuladen; es wird nicht Teil der App.
+3. Schlüssel für Mitteilungen in `.env.push.local` (wird nicht hochgeladen, neu erzeugen mit `npx web-push generate-vapid-keys`): `TODO_VAPID_PUBLIC_KEY=…` und `TODO_VAPID_PRIVATE_KEY=…`. Dann `npx supabase secrets set --env-file .env.push.local --remote=DEIN-PROJEKT`. Mit neuen Schlüsseln müssen alle Geräte die Erinnerungen neu einschalten.
+4. `npx supabase functions deploy todo-push --use-api --remote=DEIN-PROJEKT`, auch nach jeder Änderung an der Funktion.
+5. `supabase/schedule.sql` im SQL Editor ausführen, vorher `YOUR-PROJECT-REF` ersetzen.
+6. In der App auf jedem iPhone: Mehr → Erinnerungen einschalten → „Probe senden“.
+
+Kommt nichts an: Supabase → Edge Functions → `todo-push` → Logs.
+
 ## Passwort
 Ändern: in der App unter Mehr → Konto → „Passwort ändern“. Danach meldet Supabase alle anderen Geräte und Apps mit diesem Konto ab.
 

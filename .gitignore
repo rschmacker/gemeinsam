@@ -20,3 +20,6 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Notes the Supabase command line tool keeps for itself (contain the project address)
+supabase/.temp/

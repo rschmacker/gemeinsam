@@ -259,8 +259,8 @@ grant execute on function public.todo_delete_category(uuid, uuid) to authenticat
 
 -- ---------------------------------------------------------------------------
 -- Live updates: report changes in our four tables to the open app (Supabase Realtime).
--- The access rules above apply here too. Only the random id of a deleted row can reach
--- other logged-in accounts of this project, never a title or name.
+-- The access rules above apply here too: others could at most notice that something
+-- changed or see the random id of a deleted row, never a title or name.
 -- ---------------------------------------------------------------------------
 
 do $$
@@ -278,6 +278,157 @@ begin
   end loop;
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Reminders. Every 5 minutes supabase/schedule.sql wakes the function "todo-push"
+-- (supabase/functions/todo-push). It asks todo_claim_reminders() what is due and sends it.
+-- ---------------------------------------------------------------------------
+
+-- Phones that want notifications. The address is given by Apple, Google, ... and only
+-- those are accepted, so nobody can make our function call other websites.
+create table if not exists public.todo_devices (
+  endpoint text primary key check (
+    length(endpoint) < 1000
+    and endpoint ~ '^https://([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)/'
+  ),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  -- For encrypting: only this phone can read the message, Apple and Google can't
+  p256dh text not null check (length(p256dh) < 200),
+  auth text not null check (length(auth) < 100),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists todo_devices_user on public.todo_devices (user_id);
+
+-- What was already sent, so nothing arrives twice. Only used by todo_claim_reminders()
+create table if not exists public.todo_reminders_sent (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  day date not null,
+  kind text not null, -- 'morning', 'afternoon' or 'task <id> <time>'
+  primary key (user_id, day, kind)
+);
+
+revoke all on public.todo_devices, public.todo_reminders_sent from anon, authenticated;
+grant select, delete on public.todo_devices to authenticated, service_role;
+alter table public.todo_devices enable row level security;
+alter table public.todo_reminders_sent enable row level security; -- no rule = no access
+
+drop policy if exists "todo: see own devices" on public.todo_devices;
+create policy "todo: see own devices" on public.todo_devices
+  for select to authenticated using (user_id = (select auth.uid()));
+
+drop policy if exists "todo: remove own devices" on public.todo_devices;
+create policy "todo: remove own devices" on public.todo_devices
+  for delete to authenticated using (user_id = (select auth.uid()));
+
+-- Saves this phone for the logged-in person. If someone else was logged in on it before,
+-- it moves over, which is why this function may touch rows of others.
+create or replace function public.todo_save_device(endpoint text, p256dh text, auth text)
+returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if public.my_household_id() is null then
+    raise exception 'No household';
+  end if;
+  insert into public.todo_devices as d (endpoint, user_id, p256dh, auth)
+  values (todo_save_device.endpoint, (select auth.uid()), todo_save_device.p256dh, todo_save_device.auth)
+  on conflict on constraint todo_devices_pkey do update
+  set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth;
+end;
+$$;
+
+-- Returns the notifications to send now, one entry per phone, and remembers them as sent.
+--   7:00 and 16:00: everything due today or earlier that is still open, in one message.
+--   With a time: also one hour before.
+-- A late run catches up for two hours. `at` is only there for testing.
+create or replace function public.todo_claim_reminders(at timestamptz default now())
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  clock timestamp := at at time zone 'Europe/Berlin';
+  today date := clock::date;
+  slot text := case
+    when clock::time >= '07:00' and clock::time < '09:00' then 'morning'
+    when clock::time >= '16:00' and clock::time < '18:00' then 'afternoon'
+  end;
+  result jsonb;
+begin
+  delete from public.todo_reminders_sent where day < today - 30;
+
+  with people as (
+    select m.user_id, m.household_id from public.household_members m
+    where exists (select 1 from public.todo_devices d where d.user_id = m.user_id)
+  ),
+  -- Open tasks each person is responsible for
+  open_tasks as (
+    select p.user_id, t.id, t.title, t.due_on, t.due_time,
+      to_char(t.due_time, 'HH24:MI') || ' Uhr' as clock_time,
+      'task ' || t.id || ' ' || t.due_time as kind
+    from people p
+    join public.todo_tasks t on t.household_id = p.household_id
+    where not t.done and t.due_on is not null
+      and (t.person_id is null or t.person_id = p.user_id)
+  ),
+  due as (
+    select *, count(*) over (partition by user_id) as total,
+      row_number() over (partition by user_id order by due_on, due_time nulls last, title) as nr
+    from open_tasks where due_on <= today
+  ),
+  new_slot as (
+    insert into public.todo_reminders_sent (user_id, day, kind)
+    select user_id, today, slot from people where slot is not null
+    on conflict do nothing returning user_id
+  ),
+  new_soon as (
+    insert into public.todo_reminders_sent (user_id, day, kind)
+    select user_id, due_on, kind from open_tasks
+    where due_on + due_time > clock and due_on + due_time <= clock + interval '1 hour'
+    on conflict do nothing returning user_id, kind
+  ),
+  messages as (
+    -- One task: its title. Several: how many, and the first four
+    select user_id,
+      case
+        when max(total) = 1 then max(title)
+        when slot = 'morning' then 'Heute: ' || max(total) || ' Aufgaben'
+        else 'Noch offen: ' || max(total) || ' Aufgaben'
+      end as title,
+      case
+        when max(total) > 1 then
+          string_agg(title || coalesce(' (' || clock_time || ')', ''), E'\n' order by nr)
+            filter (where nr <= 4)
+          || case when max(total) > 4 then E'\nund ' || max(total) - 4 || ' weitere' else '' end
+        when max(due_on) = today then 'Heute fällig' || coalesce(', ' || max(clock_time), '')
+        when max(due_on) = today - 1 then 'Seit gestern offen'
+        else 'Seit ' || today - max(due_on) || ' Tagen offen'
+      end as body
+    from due where user_id in (select user_id from new_slot)
+    group by user_id
+    union all
+    select t.user_id, t.title,
+      case when t.due_on = today then 'Heute um ' else 'Morgen um ' end || t.clock_time
+    from new_soon s join open_tasks t on t.user_id = s.user_id and t.kind = s.kind
+    -- Not twice at the same moment: a task for 8:00 is already in the message at 7:00
+    where s.user_id not in (select user_id from new_slot) or t.due_on > today
+  )
+  select jsonb_agg(jsonb_build_object(
+    'endpoint', d.endpoint, 'p256dh', d.p256dh, 'auth', d.auth,
+    'title', m.title, 'body', m.body,
+    -- The number on the app icon
+    'badge', (select count(*) from due where due.user_id = m.user_id)
+  ))
+  into result
+  from messages m join public.todo_devices d on d.user_id = m.user_id;
+
+  return coalesce(result, '[]');
+end;
+$$;
+
+revoke execute on function public.todo_save_device(text, text, text) from public, anon;
+grant execute on function public.todo_save_device(text, text, text) to authenticated;
+-- Contains titles and phone addresses of everybody: only for our function on the server
+revoke execute on function public.todo_claim_reminders(timestamptz) from public, anon, authenticated;
+grant execute on function public.todo_claim_reminders(timestamptz) to service_role;
 
 -- ---------------------------------------------------------------------------
 -- Check: who shares tasks with whom. Both of us must be in the SAME row.

@@ -62,13 +62,24 @@ sich aus, einen Haushalt mit Aufgaben zu löschen.
       Realtime). Sonst wie bisher, sobald sie wieder in den Vordergrund kommt
 - [x] `supabase/schema.sql` meldet dafür unsere vier Tabellen bei Realtime an. Eine Meldung heißt
       nur „es gibt etwas Neues“, die App lädt dann alles neu
-- [ ] Von Hand: `supabase/schema.sql` noch einmal ausführen, neue Version hochladen
+- [x] Von Hand: `supabase/schema.sql` noch einmal ausführen, neue Version hochladen
 - [ ] Auf beiden iPhones geprüft
 
 ### 4. Erinnerungen
-- [ ] Service Worker, Mitteilungen erlauben, Geräte speichern
-- [ ] Zeitgesteuerte Funktion alle 15 Minuten, rechnet in Europe/Berlin
-- [ ] Zahl am App-Icon
+- [x] Service Worker (`public/sw.js`), Mitteilungen unter Mehr → Erinnerungen einschalten, mit
+      „Probe senden“; Geräte in `todo_devices`
+- [x] Regeln in der Datenbank (`todo_claim_reminders` in `supabase/schema.sql`), rechnet in
+      Europe/Berlin. Die Funktion `todo-push` verschickt nur
+- [x] Alle 5 statt 15 Minuten, damit „eine Stunde vorher“ genauer ist (`supabase/schedule.sql`)
+- [x] Eine Mitteilung pro Zeitpunkt für alles Offene statt einer pro Aufgabe
+- [x] Beim Abmelden bekommt das Gerät keine Erinnerungen mehr
+- [x] Zahl am App-Icon: heute Fälliges und Überfälliges, das mich betrifft
+- [x] Von Hand (siehe `README.md`): SQL, Funktion, Schlüssel, Zeitplan
+- [ ] Auf beiden iPhones geprüft
+
+Grenze: Die Zahl am Icon ändert sich nur, wenn die App offen ist oder eine Erinnerung kommt.
+Hakt die andere Person etwas ab, bleibt sie bis dahin stehen (Apple erlaubt keine unsichtbaren
+Mitteilungen).
 
 ### 5. Google Kalender
 - [ ] Zuerst ein einzelner Testeintrag über ein technisches Google-Konto (Service Account).

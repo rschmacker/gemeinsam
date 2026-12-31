@@ -733,6 +733,10 @@ textarea {
   margin: 0;
 }
 
+.button.spaced {
+  margin-top: 0.75rem;
+}
+
 .button-row {
   display: flex;
   flex-wrap: wrap;

@@ -45,6 +45,12 @@ export function tasksOf(tasks: Task[], personId: string | null): Task[] {
     .sort(compareTasks)
 }
 
+// The number on the app icon: what this person has to do today or should have done
+// earlier. The reminders count the same way (todo_claim_reminders in supabase/schema.sql).
+export function countDue(tasks: Task[], personId: string, today: string): number {
+  return tasksOf(tasks, personId).filter((t) => t.dueOn !== null && t.dueOn <= today).length
+}
+
 // The Heute screen: overdue, today, and the six days after today
 export function groupForToday(tasks: Task[], today: string) {
   const until = addDays(today, 6)
