@@ -7,10 +7,11 @@ import Login from './Login'
 import AllTasks from './screens/AllTasks'
 import CategoryForm from './screens/CategoryForm'
 import Done from './screens/Done'
+import PasswordForm from './screens/PasswordForm'
 import Settings from './screens/Settings'
 import TaskForm from './screens/TaskForm'
 import Today from './screens/Today'
-import { forgetData, loadData, refresh, useMaybeStore } from './store'
+import { forgetData, loadData, refresh, startLiveUpdates, useMaybeStore } from './store'
 import { supabase } from './supabase'
 import { useSession } from './useSession'
 
@@ -31,7 +32,7 @@ export default function App() {
   const data = useMaybeStore()
   const [error, setError] = useState<string | null>(null)
   const { pathname } = useLocation()
-  const isForm = /^\/(neu|aufgabe|kategorie)(\/|$)/.test(pathname)
+  const isForm = /^\/(neu|aufgabe|kategorie|passwort)(\/|$)/.test(pathname)
 
   // Load everything after logging in, forget it after logging out
   useEffect(() => {
@@ -43,7 +44,12 @@ export default function App() {
     return forgetData
   }, [userId])
 
-  // Fetch the other phone's changes when the app comes back to the front.
+  // Show the other phone's changes right away while the app is open
+  useEffect(() => {
+    if (userId) return startLiveUpdates()
+  }, [userId])
+
+  // The live connection sleeps with the app, so also fetch when it comes back to the front.
   // Without a connection, the screen just keeps what it has.
   useEffect(() => {
     const update = () => {
@@ -103,6 +109,7 @@ export default function App() {
         <Route path="/aufgabe/:id" element={<TaskForm key="edit" />} />
         <Route path="/erledigt" element={<Done />} />
         <Route path="/einstellungen" element={<Settings email={session.user.email} />} />
+        <Route path="/passwort" element={<PasswordForm email={session.user.email} />} />
         <Route path="/kategorie/neu" element={<CategoryForm key="new" />} />
         <Route path="/kategorie/:id" element={<CategoryForm key="edit" />} />
         <Route path="*" element={<NotFound />} />

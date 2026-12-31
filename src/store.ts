@@ -19,6 +19,9 @@ let data: Data | null = null
 // Goes up with every change made here, so an older answer from the server that is
 // still on its way doesn't overwrite it
 let changes = 0
+// How many ticks are being saved right now. Until they are done, nothing new is shown,
+// otherwise the card would disappear in the middle of its animation
+let ticking = 0
 const listeners = new Set<() => void>()
 
 function setData(next: Data | null) {
@@ -147,12 +150,49 @@ export async function loadData(me: string) {
 // Loads everything again, e.g. when the app comes back to the front
 export async function refresh() {
   if (!data) return
+  if (ticking > 0) return refreshSoon()
   const { me } = data
   const before = changes
   const next = await fetchData(me)
   if (!data || data.me !== me) return // logged out meanwhile
   if (changes !== before) return refresh() // something changed meanwhile: ask again
+  if (ticking > 0) return refreshSoon()
   setData(next)
+}
+
+// One tick changes several rows, and each one is reported on its own. Waiting a moment
+// turns them into a single refresh.
+let soon: ReturnType<typeof setTimeout> | undefined
+function refreshSoon() {
+  clearTimeout(soon)
+  soon = setTimeout(() => refresh().catch(() => {}), 300)
+}
+
+// Listens for changes of our household (Supabase Realtime) and then loads everything
+// again. Returns the function that stops it. If the connection drops, Supabase reconnects
+// by itself.
+export function startLiveUpdates(): () => void {
+  const channel = supabase.channel('gemeinsam', {
+    // Only report "SUBSCRIBED" once changes really arrive
+    config: { postgres_changes_options: { wait: true } },
+  })
+  for (const table of ['todo_people', 'todo_categories', 'todo_tasks', 'todo_completions']) {
+    channel.on('postgres_changes', { event: '*', schema: 'public', table }, refreshSoon)
+  }
+  let stopped = false
+  // Hand over the login first: without it, the access rules let nothing through
+  supabase.realtime.setAuth().then(() => {
+    if (stopped) return
+    channel.subscribe((status) => {
+      // Also after reconnecting: catch up on what we missed
+      if (status === 'SUBSCRIBED') refreshSoon()
+    })
+  })
+  return () => {
+    stopped = true
+    clearTimeout(soon)
+    supabase.removeChannel(channel)
+  }
 }
 
 export function forgetData() {
@@ -215,6 +255,7 @@ export async function completeTask(
 ): Promise<{ completionId: string; next: string | null } | null> {
   const today = todayISO()
   const next = task.repeat ? nextDue(task.repeat, task.dueOn ?? today, today) : null
+  ticking++
   const [{ data: completionId, error }] = await Promise.all([
     supabase.rpc('todo_complete_task', {
       task: task.id,
@@ -222,7 +263,7 @@ export async function completeTask(
       next_due: next,
     }),
     new Promise((resolve) => setTimeout(resolve, minWait)),
-  ])
+  ]).finally(() => ticking--)
   if (error) throw toError(error)
   if (!completionId) {
     await refresh()

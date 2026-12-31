@@ -53,14 +53,19 @@ export default function Settings({ email }: { email: string | undefined }) {
       <section className="section">
         <h2>Konto</h2>
         <p className="hint">Angemeldet als {email ?? 'unbekannt'}</p>
-        <button
-          type="button"
-          className="button secondary"
-          // "local": only this phone; the other apps and devices stay logged in
-          onClick={() => supabase.auth.signOut({ scope: 'local' })}
-        >
-          Abmelden
-        </button>
+        <div className="button-row">
+          <Link className="button secondary" to="/passwort">
+            Passwort ändern
+          </Link>
+          <button
+            type="button"
+            className="button secondary"
+            // "local": only this phone; the other apps and devices stay logged in
+            onClick={() => supabase.auth.signOut({ scope: 'local' })}
+          >
+            Abmelden
+          </button>
+        </div>
       </section>
     </main>
   )

@@ -48,16 +48,22 @@ Immer nur **einen Schritt** umsetzen, dann anhalten, damit ich testen kann.
 - [x] Abhaken und Rückgängig als Datenbankfunktionen, damit zwei gleichzeitige Haken nur
       einmal zählen (aus Schritt 3 vorgezogen, weil Abhaken sonst nicht mehr ginge)
 - [x] Beispieldaten entfernt, Veröffentlichung über GitHub Pages vorbereitet
-- [ ] Von Hand (siehe `README.md`): SQL ausführen, GitHub-Repository anlegen, veröffentlichen
-- [ ] Prüfen, dass beide Konten im selben Haushalt sind (letzte Tabelle nach dem SQL)
+- [x] Von Hand (siehe `README.md`): SQL ausführen, GitHub-Repository anlegen, veröffentlichen
+- [x] Prüfen, dass beide Konten im selben Haushalt sind (letzte Tabelle nach dem SQL)
 - [ ] Aussehen auf beiden iPhones abgenommen
+- [x] „Passwort ändern“ unter Mehr (ergänzt am 31.12.2026). Supabase meldet danach alle anderen
+      Geräte und Apps mit diesem Konto ab; der Bildschirm sagt das vorher
 
 `ensure_household()` von Kleinkind-Essen bleibt unverändert: Die Datenbank verweigert von
 sich aus, einen Haushalt mit Aufgaben zu löschen.
 
 ### 3. Live-Abgleich
-- [ ] Änderungen erscheinen sofort auf dem anderen Handy (Supabase Realtime). Bis dahin
-      kommen sie an, wenn die App wieder in den Vordergrund kommt
+- [x] Änderungen erscheinen sofort auf dem anderen Handy, solange die App offen ist (Supabase
+      Realtime). Sonst wie bisher, sobald sie wieder in den Vordergrund kommt
+- [x] `supabase/schema.sql` meldet dafür unsere vier Tabellen bei Realtime an. Eine Meldung heißt
+      nur „es gibt etwas Neues“, die App lädt dann alles neu
+- [ ] Von Hand: `supabase/schema.sql` noch einmal ausführen, neue Version hochladen
+- [ ] Auf beiden iPhones geprüft
 
 ### 4. Erinnerungen
 - [ ] Service Worker, Mitteilungen erlauben, Geräte speichern

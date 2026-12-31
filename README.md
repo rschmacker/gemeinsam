@@ -20,6 +20,19 @@ Vite + React + TypeScript, Daten in Supabase, Hosting über GitHub Pages: https:
 ### 3. iPhone
 Adresse in Safari öffnen → Teilen → „Zum Home-Bildschirm“. Mit demselben Konto anmelden wie bei Kleinkind-Essen.
 
+## Passwort
+Ändern: in der App unter Mehr → Konto → „Passwort ändern“. Danach meldet Supabase alle anderen Geräte und Apps mit diesem Konto ab.
+
+Vergessen: in Supabase im SQL Editor ein neues setzen und die Abfrage danach löschen, weil das Passwort darin steht. Das Konto **nicht** löschen.
+
+```sql
+update auth.users
+set encrypted_password = extensions.crypt('NEUES-PASSWORT', extensions.gen_salt('bf')),
+    updated_at = now()
+where email = lower('E-MAIL')
+returning email;
+```
+
 ## Wer sieht was
 Alle in einer Familie (Kleinkind-Essen → Einstellungen → Familie) sehen dieselben Aufgaben. Andere Konten im Supabase-Projekt sehen nichts davon.
 

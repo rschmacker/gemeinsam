@@ -258,6 +258,28 @@ grant execute on function public.todo_undo_completion(uuid) to authenticated;
 grant execute on function public.todo_delete_category(uuid, uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- Live updates: report changes in our four tables to the open app (Supabase Realtime).
+-- The access rules above apply here too. Only the random id of a deleted row can reach
+-- other logged-in accounts of this project, never a title or name.
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['todo_people', 'todo_categories', 'todo_tasks', 'todo_completions']
+  loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Check: who shares tasks with whom. Both of us must be in the SAME row.
 -- ---------------------------------------------------------------------------
 
