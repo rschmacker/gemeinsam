@@ -49,8 +49,8 @@ export default function Reminders() {
       {status === 'off' && (
         <>
           <p className="hint">
-            Um 7:00 und 16:00 Uhr, solange etwas offen ist, das dich betrifft. Bei Aufgaben mit
-            Uhrzeit auch eine Stunde vorher.
+            Um 7:00 und 16:00 Uhr, solange etwas fällig ist, das dich betrifft. Bei Aufgaben mit
+            Uhrzeit auch eine Stunde vorher. Aufgaben ohne Termin samstags um 10:00 Uhr.
           </p>
           <button
             type="button"
@@ -65,8 +65,9 @@ export default function Reminders() {
       {status === 'on' && (
         <>
           <p className="hint">
-            Auf diesem Gerät eingeschaltet: um 7:00 und 16:00 Uhr, solange etwas offen ist, das dich
-            betrifft, und eine Stunde vor Aufgaben mit Uhrzeit.
+            Auf diesem Gerät eingeschaltet: um 7:00 und 16:00 Uhr, solange etwas fällig ist, das
+            dich betrifft, und eine Stunde vor Aufgaben mit Uhrzeit. Aufgaben ohne Termin samstags
+            um 10:00 Uhr.
           </p>
           <div className="button-row">
             <button

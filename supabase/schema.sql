@@ -304,7 +304,7 @@ create index if not exists todo_devices_user on public.todo_devices (user_id);
 create table if not exists public.todo_reminders_sent (
   user_id uuid not null references auth.users (id) on delete cascade,
   day date not null,
-  kind text not null, -- 'morning', 'afternoon' or 'task <id> <time>'
+  kind text not null, -- 'morning', 'afternoon', 'weekly' or 'task <id> <time>'
   primary key (user_id, day, kind)
 );
 
@@ -340,6 +340,7 @@ $$;
 -- Returns the notifications to send now, one entry per phone, and remembers them as sent.
 --   7:00 and 16:00: everything due today or earlier that is still open, in one message.
 --   With a time: also one hour before.
+--   Saturday at 10:00: open tasks without a date, so they aren't forgotten.
 -- A late run catches up for two hours. `at` is only there for testing.
 create or replace function public.todo_claim_reminders(at timestamptz default now())
 returns jsonb
@@ -350,6 +351,8 @@ declare
   slot text := case
     when clock::time >= '07:00' and clock::time < '09:00' then 'morning'
     when clock::time >= '16:00' and clock::time < '18:00' then 'afternoon'
+    when extract(isodow from clock) = 6
+      and clock::time >= '10:00' and clock::time < '12:00' then 'weekly'
   end;
   result jsonb;
 begin
@@ -361,18 +364,22 @@ begin
   ),
   -- Open tasks each person is responsible for
   open_tasks as (
-    select p.user_id, t.id, t.title, t.due_on, t.due_time,
+    select p.user_id, t.id, t.title, t.due_on, t.due_time, t.created_at,
       to_char(t.due_time, 'HH24:MI') || ' Uhr' as clock_time,
       'task ' || t.id || ' ' || t.due_time as kind
     from people p
     join public.todo_tasks t on t.household_id = p.household_id
-    where not t.done and t.due_on is not null
-      and (t.person_id is null or t.person_id = p.user_id)
+    where not t.done and (t.person_id is null or t.person_id = p.user_id)
   ),
-  due as (
+  -- What belongs in the message of this time slot. Without a date: oldest first
+  listed as (
     select *, count(*) over (partition by user_id) as total,
-      row_number() over (partition by user_id order by due_on, due_time nulls last, title) as nr
-    from open_tasks where due_on <= today
+      row_number() over (
+        partition by user_id
+        order by due_on, due_time nulls last, case when slot = 'weekly' then created_at end, title
+      ) as nr
+    from open_tasks
+    where case when slot = 'weekly' then due_on is null else due_on <= today end
   ),
   new_slot as (
     insert into public.todo_reminders_sent (user_id, day, kind)
@@ -391,6 +398,7 @@ begin
       case
         when max(total) = 1 then max(title)
         when slot = 'morning' then 'Heute: ' || max(total) || ' Aufgaben'
+        when slot = 'weekly' then 'Ohne Termin: ' || max(total) || ' Aufgaben'
         else 'Noch offen: ' || max(total) || ' Aufgaben'
       end as title,
       case
@@ -398,24 +406,25 @@ begin
           string_agg(title || coalesce(' (' || clock_time || ')', ''), E'\n' order by nr)
             filter (where nr <= 4)
           || case when max(total) > 4 then E'\nund ' || max(total) - 4 || ' weitere' else '' end
+        when slot = 'weekly' then 'Noch offen, ohne Termin'
         when max(due_on) = today then 'Heute fällig' || coalesce(', ' || max(clock_time), '')
         when max(due_on) = today - 1 then 'Seit gestern offen'
         else 'Seit ' || today - max(due_on) || ' Tagen offen'
       end as body
-    from due where user_id in (select user_id from new_slot)
+    from listed where user_id in (select user_id from new_slot)
     group by user_id
     union all
     select t.user_id, t.title,
       case when t.due_on = today then 'Heute um ' else 'Morgen um ' end || t.clock_time
     from new_soon s join open_tasks t on t.user_id = s.user_id and t.kind = s.kind
     -- Not twice at the same moment: a task for 8:00 is already in the message at 7:00
-    where s.user_id not in (select user_id from new_slot) or t.due_on > today
+    where s.user_id not in (select user_id from new_slot) or t.due_on > today or slot = 'weekly'
   )
   select jsonb_agg(jsonb_build_object(
     'endpoint', d.endpoint, 'p256dh', d.p256dh, 'auth', d.auth,
     'title', m.title, 'body', m.body,
     -- The number on the app icon
-    'badge', (select count(*) from due where due.user_id = m.user_id)
+    'badge', (select count(*) from open_tasks t where t.user_id = m.user_id and t.due_on <= today)
   ))
   into result
   from messages m join public.todo_devices d on d.user_id = m.user_id;

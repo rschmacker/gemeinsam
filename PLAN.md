@@ -15,7 +15,8 @@ Immer nur **einen Schritt** umsetzen, dann anhalten, damit ich testen kann.
   Rhythmus. Verpasste Runden stapeln sich nie, ein Haken räumt alles bis heute ab.
 - **Erinnerungen:** 7:00 am Fälligkeitstag, 16:00 falls noch offen, danach (Annahme) an
   jedem weiteren Tag wieder um 7:00 und 16:00, bis die Aufgabe erledigt ist. Mit Uhrzeit
-  zusätzlich eine Stunde vorher.
+  zusätzlich eine Stunde vorher. Aufgaben ohne Termin: einmal pro Woche, samstags um 10:00
+  (ergänzt am 01.01.2027, weil sie sonst nie erinnern).
 - **Formular:** „Aufgabe anlegen“ ist immer antippbar und sagt, was noch fehlt (30.12.2026
   ergänzt nach dem ersten Test; ein grauer Knopf war nicht verständlich).
 - **Google Kalender:** der gemeinsame Kalender liegt im Google-Konto des Besitzers dieser
@@ -72,6 +73,8 @@ sich aus, einen Haushalt mit Aufgaben zu löschen.
       Europe/Berlin. Die Funktion `todo-push` verschickt nur
 - [x] Alle 5 statt 15 Minuten, damit „eine Stunde vorher“ genauer ist (`supabase/schedule.sql`)
 - [x] Eine Mitteilung pro Zeitpunkt für alles Offene statt einer pro Aufgabe
+- [x] Samstags um 10:00 eine Mitteilung für Aufgaben ohne Termin
+- [x] Von Hand: dafür `supabase/schema.sql` noch einmal ausführen
 - [x] Beim Abmelden bekommt das Gerät keine Erinnerungen mehr
 - [x] Zahl am App-Icon: heute Fälliges und Überfälliges, das mich betrifft
 - [x] Von Hand (siehe `README.md`): SQL, Funktion, Schlüssel, Zeitplan
